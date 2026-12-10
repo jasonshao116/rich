@@ -949,10 +949,85 @@ def test_align_center():
     text.align("center", 10)
     assert text.plain == "   foo    "
 
+
+# 4247
 def test_align_center_with_double_width_padding() -> None:
     text = Text("x")
     text.align("center", 6, character="界")
     assert text.cell_len == 6
+
+
+# "界界" occupies 4 terminal cells, but only 2 cells are available for padding
+def test_align_padding_wider_than_available_space():
+    text = Text("x")
+    text.align("right", 3, character="界界")
+
+    assert text.cell_len == 3
+    assert text.plain == "  x"
+
+
+# testing a single "界" with only one padding cell available
+def test_align_wide_padding_with_one_cell_remaining():
+    text = Text("x")
+    text.align("right", 2, character="界")
+
+    assert text.cell_len == 2
+    assert text.plain == " x"
+
+
+# Test 1: Wide padding across all alignment modes
+@pytest.mark.parametrize("align", ["left", "center", "right"])
+@pytest.mark.parametrize("width", [5, 6, 7])
+def test_align_wide_padding(align, width):
+    text = Text("x")
+    text.align(align, width, character="界")
+
+    assert text.cell_len == width
+
+
+# Test 2: Padding character cannot fit
+def test_align_wide_padding_insufficient_space():
+    text = Text("x")
+    text.align("right", 2, character="界")
+
+    assert text.cell_len == 2
+    assert text.plain == " x"
+
+
+# Test 3: Verify actual alignment
+@pytest.mark.parametrize(
+    "align, expected",
+    [
+        ("left", "x界界 "),
+        ("center", "界x界 "),
+        ("right", "界界 x"),
+    ],
+)
+def test_align_wide_padding_content(align, expected):
+    text = Text("x")
+    text.align(align, 6, character="界")
+
+    assert text.plain == expected
+    assert text.cell_len == 6
+
+
+# Test 4: Preserve normal padding behavior
+def test_align_single_width_padding():
+    text = Text("x")
+    text.align("center", 6, character=".")
+
+    assert text.plain == "..x..."
+    assert text.cell_len == 6
+
+
+# Test 5: Preserve text styles
+def test_align_wide_padding_preserves_style():
+    text = Text.from_markup("[bold]x[/bold]")
+    text.align("center", 6, character="界")
+
+    assert text.cell_len == 6
+    assert text.spans == [Span(1, 2, "bold")]
+
 
 def test_detect_indentation():
     text = """\

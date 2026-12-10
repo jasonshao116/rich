@@ -937,17 +937,57 @@ class Text(JupyterMixin):
             width (int): Desired width.
             character (str, optional): Character to pad with. Defaults to " ".
         """
-        self.truncate(width)
-        excess_space = width - cell_len(self.plain)
-        if excess_space:
-            if align == "left":
-                self.pad_right(excess_space, character)
-            elif align == "center":
-                left = excess_space // 2
-                self.pad_left(left, character)
-                self.pad_right(excess_space - left, character)
-            else:
-                self.pad_left(excess_space, character)
+        # Calculate how many terminal cells are needed for padding
+        excess_space = width - self.cell_len
+
+        # No padding is needed if the text is already wide enough
+        if excess_space <= 0:
+            return
+
+        # Get the display width of the padding character
+        # For example, "." occupies 1 cell and "界" occupies 2 cells
+        character_width = cell_len(character)
+
+        # Reject zero-width characters to prevent division by zero
+        if character_width == 0:
+            raise ValueError("Padding character must have a positive cell width")
+
+        # Determine how many padding cells are needed on each side
+        if align == "left":
+            left_cells = 0
+            right_cells = excess_space
+
+        elif align == "center":
+            left_cells = excess_space // 2
+            right_cells = excess_space - left_cells
+
+        elif align == "right":
+            left_cells = excess_space
+            right_cells = 0
+
+        else:
+            return
+
+        # Calculate how many padding characters fit on each side
+        # The remainder represents cells that must be filled with spaces
+        left_count, left_remainder = divmod(left_cells, character_width)
+
+        right_count, right_remainder = divmod(right_cells, character_width)
+
+        # Add left padding using spaces and padding characters
+        # pad_left() prepends characters, so the order matters
+        if left_remainder:
+            self.pad_left(left_remainder, " ")
+
+        if left_count:
+            self.pad_left(left_count, character)
+
+        # Add right padding using padding characters and spaces
+        if right_count:
+            self.pad_right(right_count, character)
+
+        if right_remainder:
+            self.pad_right(right_remainder, " ")
 
     def append(self, text: "Text | str", style: "str | Style | None" = None) -> "Text":
         """Add text with an optional style.
